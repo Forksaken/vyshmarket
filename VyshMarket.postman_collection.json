@@ -1,0 +1,88 @@
+{
+  "info": {
+    "name": "ВышМаркет",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" },
+    { "key": "user_id", "value": "" },
+    { "key": "order_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Создать счёт",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": ["pm.collectionVariables.set('user_id', String(Date.now()));"]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Счёт создан', () => pm.response.to.have.status(201));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/accounts?user_id={{user_id}}"
+      }
+    },
+    {
+      "name": "Пополнить счёт",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"amount\": 10000}" },
+        "url": "{{base_url}}/accounts/top-up?user_id={{user_id}}"
+      }
+    },
+    {
+      "name": "Посмотреть баланс",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/accounts/balance?user_id={{user_id}}"
+      }
+    },
+    {
+      "name": "Создать заказ",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Заказ создан со статусом NEW', () => {",
+              "  pm.response.to.have.status(201);",
+              "  const order = pm.response.json();",
+              "  pm.expect(order.status).to.eql('NEW');",
+              "  pm.collectionVariables.set('order_id', String(order.id));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"amount\": 2500, \"description\": \"Кружка\"}" },
+        "url": "{{base_url}}/orders?user_id={{user_id}}"
+      }
+    },
+    {
+      "name": "Посмотреть список заказов",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/orders?user_id={{user_id}}"
+      }
+    },
+    {
+      "name": "Посмотреть статус заказа",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/orders/{{order_id}}?user_id={{user_id}}"
+      }
+    }
+  ]
+}

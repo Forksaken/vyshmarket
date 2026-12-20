@@ -1,0 +1,88 @@
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: cmd/gateway/Dockerfile
+    environment:
+      ORDERS_URL: http://orders:8081
+      PAYMENTS_URL: http://payments:8082
+    ports:
+      - "8080:8080"
+    depends_on:
+      - orders
+      - payments
+
+  orders:
+    build:
+      context: .
+      dockerfile: cmd/orders/Dockerfile
+    environment:
+      DATABASE_URL: postgres://market:market@orders-db:5432/orders?sslmode=disable&connect_timeout=5
+      AMQP_URL: amqp://market:market@rabbitmq:5672/
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  payments:
+    build:
+      context: .
+      dockerfile: cmd/payments/Dockerfile
+    environment:
+      DATABASE_URL: postgres://market:market@payments-db:5432/payments?sslmode=disable&connect_timeout=5
+      AMQP_URL: amqp://market:market@rabbitmq:5672/
+    depends_on:
+      payments-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  orders-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: market
+      POSTGRES_PASSWORD: market
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "market", "-d", "orders"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  payments-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: market
+      POSTGRES_PASSWORD: market
+    volumes:
+      - payments-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "market", "-d", "payments"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.1-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: market
+      RABBITMQ_DEFAULT_PASS: market
+    ports:
+      - "127.0.0.1:5672:5672"
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  orders-data:
+  payments-data:
+  rabbit-data:
